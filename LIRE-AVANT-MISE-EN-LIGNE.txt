@@ -1,3 +1,12 @@
+PHONE XPRESS V27 — FORMULAIRE VIA MAKE → TELEGRAM
+
+FormSubmit est remplacé par un webhook Make qui relaie les demandes
+sur Telegram. Lire INSTRUCTIONS-V27-MAKE-TELEGRAM.txt (configuration du
+scénario Make). Les mentions FormSubmit plus bas concernent les
+anciennes versions.
+
+------------------------------------------------------------
+
 PHONE XPRESS V23 — FORMULAIRE SANS REDIRECTION DANS ODOO
 
 Lire INSTALLATION-FORMULAIRE-ODOO.txt pour installer cette correction.

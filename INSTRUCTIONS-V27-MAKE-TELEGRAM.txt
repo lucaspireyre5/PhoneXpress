@@ -1,0 +1,77 @@
+PHONE XPRESS V27 — FORMULAIRE DE DEVIS VIA MAKE → TELEGRAM
+
+FormSubmit n'est plus utilisé. Le formulaire envoie la demande au webhook Make :
+  https://hook.eu1.make.com/7pstcymlxoj2lmf27df1dmlldc3bohtv
+Make la transmet ensuite sur Telegram. Le token du bot et les ID Telegram
+restent uniquement dans Make : ils ne doivent jamais être mis dans le site.
+
+Pour changer de webhook : modifier l'attribut data-endpoint de la balise
+<form id="quote-form"> dans index.html (une seule ligne).
+
+------------------------------------------------------------
+CE QUE LE SITE ENVOIE (JSON)
+------------------------------------------------------------
+message       texte complet, prêt à être envoyé tel quel sur Telegram
+nom           nom et prénom
+telephone     téléphone
+email         e-mail (vide si non renseigné)
+appareil      type d'appareil
+modele        marque et modèle
+panne         nature de la panne
+description   précisions (vide si non renseigné)
+consentement  "Oui"
+page          adresse de la page d'où vient la demande
+date          date et heure (heure de Paris)
+
+------------------------------------------------------------
+SCÉNARIO MAKE (3 modules)
+------------------------------------------------------------
+1. Webhooks › Custom webhook (celui de l'URL ci-dessus)
+   - Cliquer sur « Redetermine data structure », puis envoyer une demande
+     de test depuis le site : Make apprend les champs ci-dessus.
+
+2. Telegram Bot › Send a Text Message or a Reply
+   - Connection : « Add » puis coller le token du bot (@BotFather).
+   - Chat ID    : l'ID Telegram du destinataire.
+   - Text       : {{1.message}}
+   - Parse mode : laisser vide (pas de Markdown/HTML : le texte saisi par
+                  le client pourrait casser la mise en forme).
+   - Disable web page preview : Yes (évite l'aperçu du lien du site).
+   Plusieurs destinataires : cloner ce module (clic droit › Clone) et
+   changer seulement le Chat ID. Un module par ID, les uns après les autres.
+   IMPORTANT : chaque destinataire doit avoir ouvert le bot et appuyé sur
+   « Démarrer » (/start), sinon Telegram refuse l'envoi.
+   Pour un groupe : ajouter le bot au groupe ; l'ID commence par -100.
+
+3. Webhooks › Webhook response (à la fin, après les modules Telegram)
+   - Status : 200
+   - Body   : {"success": true}
+   - Custom headers (Show advanced settings) : Content-Type = application/json
+   Ne pas ajouter d'en-tête Access-Control-Allow-Origin : Make l'envoie déjà.
+   Grâce à ce module, le site n'affiche « Votre demande a bien été envoyée »
+   qu'après l'envoi réel sur Telegram. Sans lui, Make répond « Accepted »
+   dès la réception et le site affiche aussi la confirmation.
+
+Enfin : enregistrer, régler le déclenchement sur « Immediately » et
+activer le scénario (interrupteur ON). Scénario désactivé = les demandes
+attendent dans la file Make et rien n'arrive sur Telegram.
+
+Optionnel (anti-spam) : l'URL du webhook est visible dans le code du site.
+Ajouter un filtre entre le module 1 et le module 2 :
+  « telephone » › Text operators › Exists
+Les envois incomplets sont alors ignorés au lieu de faire échouer le scénario
+(Make peut désactiver un scénario après plusieurs erreurs de suite).
+
+------------------------------------------------------------
+MISE EN LIGNE
+------------------------------------------------------------
+Remplacer le contenu du dépôt utilisé par l'iframe Odoo par ces fichiers.
+Le script est appelé avec ?v=27-make pour éviter l'ancien cache ; si Odoo
+affiche le site via iframe, changer aussi son URL avec ?v=27.
+Si l'hébergeur applique une politique CSP, autoriser connect-src
+https://hook.eu1.make.com.
+
+Test : envoyer une demande depuis le site publié et vérifier qu'elle
+arrive sur Telegram. En cas d'échec, le visiteur garde sa demande à
+l'écran avec un bouton pour l'envoyer par e-mail ; consulter l'historique
+du scénario dans Make pour voir l'erreur.

@@ -1,5 +1,6 @@
-/* Phone Xpress V26 — envoi officiel FormSubmit AJAX (sans redirection).
-   Confirmation seulement si le service renvoie success === true ou "true".
+/* Phone Xpress V27 — envoi vers un webhook Make, relayé sur Telegram (sans redirection).
+   Confirmation seulement si Make répond {"success": true} (module « Webhook response »)
+   ou « Accepted » (réponse par défaut). Le token du bot et les ID Telegram restent dans Make.
    Ne jamais relancer automatiquement : en cas de problème réseau,
    une requête pourrait déjà avoir été traitée. Compatible iframe Odoo. */
 (() => {
@@ -31,11 +32,11 @@
   const draftEmail = byId('quote-draft-email');
   const draftCopy = byId('quote-draft-copy');
   const draftCopyStatus = byId('quote-draft-copy-status');
-  const sourceUrl = byId('px-source-url');
+  // Adresse utilisée uniquement pour le brouillon e-mail de secours.
   const recipient = 'phonexpress34480@gmail.com';
   const necessary = [status, submit, device, fault, phone, name, email, model, description,
     privacy, honey, result, resultTitle, summary, newQuote, copyQuote, copyStatus, fallback,
-    draft, draftEmail, draftCopy, draftCopyStatus, sourceUrl];
+    draft, draftEmail, draftCopy, draftCopyStatus];
   if (!necessary.every(Boolean)) return;
 
   let sending = false;
@@ -134,27 +135,52 @@
       return;
     }
 
-    // Le formulaire HTML garde l'action POST classique pour référence ;
-    // l'API AJAX dédiée est la méthode officiellement prise en charge sans redirection.
+    // L'URL du webhook Make est dans data-endpoint (index.html), ex. https://hook.eu1.make.com/xxxx
     let url;
     try {
-      const endpoint = new URL(form.dataset.endpoint || form.action);
-      if (endpoint.origin !== 'https://formsubmit.co'
-          || decodeURIComponent(endpoint.pathname) !== '/' + recipient
+      const endpoint = new URL(form.dataset.endpoint);
+      if (endpoint.protocol !== 'https:'
+          || !/^hook\.[a-z0-9-]+\.make\.com$/.test(endpoint.hostname)
+          || !/^\/[a-z0-9]+$/i.test(endpoint.pathname)
           || endpoint.search || endpoint.hash) throw Error('invalid endpoint');
-      url = endpoint.origin + '/ajax/' + encodeURIComponent(recipient);
+      url = endpoint.href;
     } catch {
       showFallback(recap);
       notify('La destination du formulaire est incorrecte. Contactez Phone Xpress.', true);
       return;
     }
 
-    sourceUrl.value = location.href.split('#')[0];
-    const payload = Object.fromEntries(new FormData(form).entries());
-    // AJAX ignore _next ; _replyto aide Thomas à répondre directement au visiteur.
-    delete payload._next;
-    if (!email.value) delete payload.email;
-    if (email.value) payload._replyto = email.value;
+    const page = location.href.split('#')[0];
+    const date = new Date().toLocaleString('fr-FR', {timeZone: 'Europe/Paris', dateStyle: 'short', timeStyle: 'short'});
+    // Texte prêt à envoyer tel quel par le bot (sans mise en forme Markdown/HTML).
+    const message = [
+      '📱 NOUVELLE DEMANDE DE DEVIS',
+      '',
+      '👤 ' + name.value,
+      '📞 ' + phone.value,
+      email.value ? '✉️ ' + email.value : null,
+      '',
+      '🔧 ' + device.value + ' — ' + model.value,
+      '⚠️ ' + fault.value,
+      '📝 ' + (description.value || 'Pas de précision'),
+      '',
+      '🕒 ' + date,
+      '🌐 ' + page
+    ].filter(line => line !== null).join('\n');
+    // Clés sans accents pour un mappage simple dans Make.
+    const payload = {
+      message,
+      nom: name.value,
+      telephone: phone.value,
+      email: email.value,
+      appareil: device.value,
+      modele: model.value,
+      panne: fault.value,
+      description: description.value,
+      consentement: privacy.checked ? 'Oui' : 'Non',
+      page,
+      date
+    };
 
     setSending(true);
     notify('Transmission de votre demande en cours…');
@@ -167,19 +193,16 @@
         body: JSON.stringify(payload),
         signal: controller.signal
       });
-      let data;
-      try { data = await response.json(); }
-      catch { throw new Error('invalid-response'); }
-      // FormSubmit utilise parfois des chaînes : "false" doit rester un échec.
-      const accepted = response.ok && (data?.success === true || data?.success === 'true');
+      const text = (await response.text()).trim();
+      let data = null;
+      try { data = JSON.parse(text); } catch {}
+      // « Accepted » = réponse par défaut de Make ; {"success": true} = module Webhook response.
+      // "false" (chaîne) doit rester un échec.
+      const accepted = response.ok
+        && (text === 'Accepted' || data?.success === true || data?.success === 'true');
       if (!accepted) {
-        const message = String(data?.message || '');
         showFallback(recap);
-        if (/activat|confirm.*(mail|email|adresse)/i.test(message)) {
-          notify('FormSubmit demande l’activation de cette adresse e-mail. Ouvrez le message d’activation reçu sur la boîte Phone Xpress.', true);
-        } else {
-          notify('FormSubmit n’a pas confirmé l’envoi. Votre demande est conservée ci-dessous ; vérifiez la configuration ou contactez Phone Xpress.', true);
-        }
+        notify('L’envoi n’a pas été confirmé. Votre demande est conservée ci-dessous ; vous pouvez l’envoyer par e-mail ou appeler Phone Xpress.', true);
         return;
       }
 
@@ -194,7 +217,7 @@
       resultTitle.focus({preventScroll:true});
     } catch {
       showFallback(recap);
-      notify('Impossible de vérifier la réponse de FormSubmit (réseau ou navigateur). L’envoi a peut-être abouti : vérifiez sa réception avant un nouvel essai pour éviter les doublons.', true);
+      notify('Impossible de vérifier la réponse du service d’envoi (réseau ou navigateur). L’envoi a peut-être abouti : vérifiez sa réception avant un nouvel essai pour éviter les doublons.', true);
     } finally {
       clearTimeout(timeout);
       setSending(false);
