@@ -1,0 +1,60 @@
+PHONEXPRESS V28 : MISE EN LIGNE
+================================
+
+1. GITHUB (dépôt lucaspireyre5/PhoneXpress)
+   - Décompresser le ZIP, ouvrir le dossier obtenu.
+   - Dans le dépôt : Add file > Upload files, puis glisser TOUT le contenu
+     du dossier (pas le dossier lui-même). index.html doit rester à la racine.
+   - Commit changes. L'adresse ne change pas :
+     https://lucaspireyre5.github.io/PhoneXpress/
+   - Attendre une dizaine de minutes que l'ancienne page quitte le cache.
+
+2. ODOO
+   - Modifier la page d'accueil, ouvrir le bloc « Code intégré ».
+   - Effacer tout l'ancien code, coller celui de BLOC-ODOO.txt, enregistrer.
+   - L'ancienne barre « Appeler Thomas / Itinéraires » disparaît : le site a
+     maintenant ses propres boutons, les deux se seraient superposés.
+
+3. ODOO, RÉFÉRENCEMENT (Site > Optimiser le SEO, sur la page d'accueil)
+   Titre :
+   Réparation téléphone, console et PC à Magalas | PhoneXpress
+   Description :
+   Téléphone, console, PC ou tablette en panne ? Thomas répare à Magalas, 18 bis rue de l’Audacieuse. Du mardi au samedi, 9h-19h. 5/5 sur Google.
+   Image de partage : assets/images/og-phone-xpress-v4.jpg
+
+4. À VÉRIFIER UNE FOIS EN LIGNE
+   - Envoyer une vraie demande de devis : elle doit arriver sur Telegram.
+   - Sur un iPhone et sur un Android, appuyer sur « Appeler ».
+
+
+FORMULAIRE
+----------
+Le formulaire, son script (assets/js/quote-form.js) et l'adresse Make sont
+ceux de la V27, au caractère près. Rien à changer dans Make ni dans Telegram.
+Réglages du scénario : INSTRUCTIONS-V27-MAKE-TELEGRAM.txt
+
+
+CHANGER LES HORAIRES
+--------------------
+- Ouvert / fermé : en haut de assets/js/site.js
+    OUVRE, FERME      heures d'ouverture et de fermeture
+    JOURS             2 = mardi ... 6 = samedi
+    FERMETURES        dates de fermeture exceptionnelle
+- Textes « Du mardi au samedi », « 9h - 19h », lundi, dimanche : index.html,
+  chercher « peint ». Mettre aussi à jour openingHoursSpecification (en haut).
+- Après une modification, changer « ?v=28-odoo » dans index.html (par exemple
+  « ?v=29 ») pour que les visiteurs reçoivent la nouvelle version.
+
+
+À COMPLÉTER PAR THOMAS (mentions-legales.html)
+----------------------------------------------
+- Médiateur de la consommation : nom, coordonnées et site.
+- Adresse du siège : le registre officiel indique une adresse à Béziers, pas
+  la boutique de Magalas. À régulariser ou à indiquer, selon son choix.
+
+
+ANCIENS FICHIERS
+----------------
+Les anciennes images et feuilles de style restées dans le dépôt ne servent
+plus et ne gênent pas. On peut aussi supprimer confirmation-devis.html et les
+notices V16 à V26, qui concernaient l'ancien envoi par FormSubmit.

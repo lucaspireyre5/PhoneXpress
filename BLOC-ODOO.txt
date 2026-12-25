@@ -1,0 +1,21 @@
+<!-- PhoneXpress V28 : ce bloc remplace tout l'ancien code du bloc Odoo -->
+<style>
+#px-odoo-stage{position:relative;left:50%;transform:translateX(-50%);width:100vw;max-width:none;margin:0;padding:0;overflow:hidden;background:#041a5e}
+#px-odoo-stage iframe{display:block;width:100%;height:100vh;height:100dvh;min-height:320px;margin:0;padding:0;border:0;background:#041a5e}
+</style>
+<div id="px-odoo-stage" style="position:relative;left:50%;transform:translateX(-50%);width:100vw;max-width:none;margin:0;padding:0;overflow:hidden;background:#041a5e;">
+<iframe id="px-odoo-site" src="https://lucaspireyre5.github.io/PhoneXpress/" title="PhoneXpress, réparation de téléphones, consoles et PC à Magalas" loading="eager" allow="fullscreen; clipboard-write" style="display:block;width:100%;height:100vh;height:100dvh;min-height:320px;border:0;background:#041a5e;"></iframe>
+</div>
+<script>
+(function(){
+  var site='https://lucaspireyre5.github.io';
+  if(window.pxOdoo)return;window.pxOdoo=true;
+  function pret(){var f=document.getElementById('px-odoo-site');if(f&&f.contentWindow)f.contentWindow.postMessage({px:'pret',ancre:location.hash},site);}
+  window.addEventListener('message',function(e){
+    if(e.origin!==site||!e.data)return;
+    if(e.data.px==='bonjour')pret();
+    if(e.data.px==='lien'&&/^(tel:|mailto:)/.test(e.data.url))window.location.href=e.data.url;
+  });
+  pret();
+})();
+</script>

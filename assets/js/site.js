@@ -1,158 +1,97 @@
+/* PhoneXpress — menu, horaires, choix de la panne, personnage */
 (() => {
-  'use strict';
-  const header = document.querySelector('.site-header');
-  const nav = document.querySelector('.main-nav');
-  const navToggle = document.querySelector('.menu-toggle');
-  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
-  const closeMenu = () => {
-    if (!nav || !navToggle) return;
-    nav.classList.remove('open');
-    navToggle.setAttribute('aria-expanded', 'false');
-    navToggle.setAttribute('aria-label', 'Ouvrir le menu');
-  };
-  navToggle?.addEventListener('click', () => {
-    const open = navToggle.getAttribute('aria-expanded') !== 'true';
-    navToggle.setAttribute('aria-expanded', String(open));
-    navToggle.setAttribute('aria-label', open ? 'Fermer le menu' : 'Ouvrir le menu');
-    nav?.classList.toggle('open', open);
-  });
-  nav?.querySelectorAll('a').forEach(a => a.addEventListener('click', closeMenu));
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeMenu(); });
-  document.addEventListener('click', e => {
-    if (nav?.classList.contains('open') && header && !header.contains(e.target)) closeMenu();
-  });
-  window.addEventListener('scroll', () => header?.classList.toggle('scrolled', window.scrollY > 30), { passive: true });
-  if ('IntersectionObserver' in window && !reduced.matches) {
-    document.documentElement.classList.add('js-motion');
-    const observer = new IntersectionObserver(entries => entries.forEach(entry => {
-      if (entry.isIntersecting) { entry.target.classList.add('visible'); observer.unobserve(entry.target); }
-    }), { rootMargin: '0px 0px -35px 0px', threshold: .045 });
-    document.querySelectorAll('.reveal').forEach(el => observer.observe(el));
-  }
-  if ('IntersectionObserver' in window && (location.pathname.endsWith('/') || location.pathname.endsWith('index.html'))) {
-    const links = [...document.querySelectorAll('.main-nav a[href^="#"]')];
-    const sections = [...document.querySelectorAll('main section[id]')];
-    if (links.length && sections.length) {
-      const active = new IntersectionObserver(entries => entries.forEach(entry => {
-        if (!entry.isIntersecting) return;
-        links.forEach(a => a.classList.toggle('active', a.getAttribute('href') === `#${entry.target.id}`));
-      }), { rootMargin: '-25% 0px -65% 0px' });
-      sections.forEach(section => active.observe(section));
-    }
-  }
+'use strict';
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const calme = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  // Quiet atmospheric layers; the hero X is a compressed WebP photograph-like artwork.
-  if (!document.querySelector('.cyber-backdrop')) {
-    const scene = document.createElement('div');
-    scene.className = 'cyber-backdrop';
-    scene.setAttribute('aria-hidden', 'true');
-    scene.innerHTML = '<span class="cyber-scan"></span><span class="cyber-signal"></span>';
-    document.body.prepend(scene);
-  }
+/* ---------- horaires : une seule source, à modifier ici ---------- */
+const OUVRE = 9, FERME = 19, JOURS = [2, 3, 4, 5, 6];           /* mardi à samedi */
+const FERMETURES = ['2026-12-25', '2026-12-26'];                 /* fermetures exceptionnelles, AAAA-MM-JJ */
+const NOMS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+const iso = d => d.toISOString().slice(0, 10);
+const maintenant = () => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(new Date()).map(x => [x.type, x.value]));
+  return { jour: new Date(Date.UTC(+p.year, p.month - 1, +p.day)), h: (+p.hour % 24) + p.minute / 60 }; };
+const ferie = d => { const a = d.getUTCFullYear(), g = a % 19, c = a / 100 | 0, k = (c - (c / 4 | 0) - ((8 * c + 13) / 25 | 0) + 19 * g + 15) % 30, i = k - (k / 28 | 0) * (1 - (29 / (k + 1) | 0) * ((21 - g) / 11 | 0)), j = (a + (a / 4 | 0) + i + 2 - c + (c / 4 | 0)) % 7, l = i - j, m = 3 + ((l + 40) / 44 | 0), pq = Date.UTC(a, m - 1, l + 28 - 31 * (m / 4 | 0));
+  return ['01-01', '05-01', '05-08', '07-14', '08-15', '11-01', '11-11', '12-25'].includes(iso(d).slice(5)) || [1, 39, 50].some(n => d.getTime() === pq + n * 864e5); };
+const ouvrable = d => JOURS.includes(d.getUTCDay()) && !FERMETURES.includes(iso(d)) && !ferie(d);
+const etat = () => {
+  const { jour, h } = maintenant(), j = jour.getUTCDay();
+  if (ouvrable(jour) && h >= OUVRE && h < FERME) return `Ouvert jusqu'à ${FERME}h`;
+  if (j === 1 && h < FERME && !FERMETURES.includes(iso(jour))) return "Lundi : dépannages à domicile, appelez avant de passer";
+  if (ouvrable(jour) && h < OUVRE) return `Fermé, ouvre à ${OUVRE}h`;
+  for (let n = 1; n < 15; n++) { const d = new Date(jour.getTime() + n * 864e5); if (ouvrable(d)) return `Fermé, ouvre ${n === 1 ? 'demain' : NOMS[d.getUTCDay()]} à ${OUVRE}h`; }
+  return 'Appelez avant de passer';
+};
+const jr = maintenant().jour.getUTCDay();
+if ($('#etat')) $('#etat').textContent = etat();
+$$('.peint [data-j]').forEach(d => d.classList.toggle('auj', d.dataset.j === String(jr)));
+if ($('#dial-etat')) $('#dial-etat').textContent = etat() + '.';
 
-  const enableShuriken = () => {
-    if (reduced.matches || !window.matchMedia('(any-pointer:fine)').matches) return;
-    const shuriken = document.createElement('div');
-    shuriken.className = 'cursor-shuriken';
-    shuriken.setAttribute('aria-hidden', 'true');
-    shuriken.innerHTML = `
-      <svg class="shuriken-svg" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
-        <defs>
-          <linearGradient id="bladeFill" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stop-color="#f8fcff"/>
-            <stop offset="45%" stop-color="#a8d9ff"/>
-            <stop offset="100%" stop-color="#6f95bc"/>
-          </linearGradient>
-          <radialGradient id="coreFill" cx="50%" cy="50%" r="55%">
-            <stop offset="0%" stop-color="#dff6ff"/>
-            <stop offset="65%" stop-color="#5bb9ff"/>
-            <stop offset="100%" stop-color="#0d355e"/>
-          </radialGradient>
-        </defs>
-        <g fill="url(#bladeFill)" stroke="#12375b" stroke-width="1.6" stroke-linejoin="round">
-          <path d="M32 4c3 11 8 16 16 18-7 3-13 8-16 18-3-10-9-15-16-18 8-2 13-7 16-18Z"/>
-          <path d="M60 32c-11 3-16 8-18 16-3-7-8-13-18-16 10-3 15-9 18-16 2 8 7 13 18 16Z"/>
-          <path d="M32 60c-3-11-8-16-16-18 7-3 13-8 16-18 3 10 9 15 16 18-8 2-13 7-16 18Z"/>
-          <path d="M4 32c11-3 16-8 18-16 3 7 8 13 18 16-10 3-15 9-18 16-2-8-7-13-18-16Z"/>
-        </g>
-        <circle cx="32" cy="32" r="9.8" fill="url(#coreFill)" stroke="#153a62" stroke-width="1.8"/>
-        <circle cx="32" cy="32" r="3.8" fill="#eafaff" stroke="#1f5f90" stroke-width="1.2"/>
-      </svg>
-      <span class="shuriken-pulse"></span>`;
-    document.body.appendChild(shuriken);
-    let tx = window.innerWidth * 0.5;
-    let ty = window.innerHeight * 0.5;
-    let x = tx;
-    let y = ty;
-    let angle = 0;
-    let visible = false;
-    let impactLock = false;
-    let lastMove = performance.now();
-    let activeFrame = 0;
-    let lastImpactTarget = {x: -1000, y: -1000};
-    const show = () => { if (!visible) { visible = true; shuriken.classList.add('active'); } };
-    const hide = () => { visible = false; shuriken.classList.remove('active'); };
-    window.addEventListener('pointermove', event => {
-      tx = event.clientX;
-      ty = event.clientY;
-      lastMove = performance.now();
-      show();
-      if (!activeFrame) activeFrame = requestAnimationFrame(tick);
-    }, { passive: true });
-    window.addEventListener('pointerleave', hide);
-    document.addEventListener('visibilitychange', () => { if (document.hidden) hide(); });
-    const impact = () => {
-      if (impactLock) return;
-      impactLock = true;
-      shuriken.classList.remove('is-impact');
-      void shuriken.offsetWidth;
-      shuriken.classList.add('is-impact');
-      setTimeout(() => {
-        shuriken.classList.remove('is-impact');
-        impactLock = false;
-      }, 380);
-    };
-    const tick = () => {
-      activeFrame = 0;
-      if (document.hidden || !visible) return;
-      const dx = tx - x;
-      const dy = ty - y;
-      const dist = Math.hypot(dx, dy);
-      const chase = dist > 140 ? .10 : dist > 50 ? .19 : .29;
-      x += dx * chase;
-      y += dy * chase;
-      angle += 10 + Math.min(dist * .08, 18);
-      shuriken.style.transform = `translate3d(${x - 29}px,${y - 29}px,0) rotate(${angle}deg)`;
-      if (dist < 18 && Math.hypot(tx - lastImpactTarget.x, ty - lastImpactTarget.y) > 35) {
-        impact();
-        lastImpactTarget = {x: tx, y: ty};
-      }
-      if (dist > .4 || performance.now() - lastMove < 190) {
-        activeFrame = requestAnimationFrame(tick);
-      }
-    };
-  };
-  enableShuriken();
+/* ---------- affiché dans Odoo, le site est dans un cadre ---------- */
+/* un guetteur dont les marges fonctionnent aussi dans un cadre venu d'un autre domaine */
+const guetter = (f, m) => { try { return new IntersectionObserver(f, { root: document, rootMargin: m }); } catch { return new IntersectionObserver(f, { rootMargin: m }); } };
+/* appels et e-mails : sur iPhone, ces liens ne partent pas toujours depuis un cadre. Le bloc Odoo les ouvre à notre place ; sans lui, on passe par la page entière. */
+if (self !== top) {
+  let relais = false;
+  addEventListener('message', e => { if (e.source !== parent || !e.data || e.data.px !== 'pret') return;
+    const c = !relais && /^#[\w-]+$/.test(e.data.ancre) && $(e.data.ancre); relais = true; if (!c) return;
+    let libre = true; ['wheel', 'touchstart', 'keydown'].forEach(t => addEventListener(t, () => { libre = false; }, { once: true, passive: true }));
+    const aller = () => { if (libre) c.scrollIntoView({ behavior: 'instant' }); }; aller(); document.fonts?.ready.then(aller); addEventListener('load', () => setTimeout(aller, 60), { once: true }); });
+  parent.postMessage({ px: 'bonjour' }, '*');
+  document.addEventListener('click', e => { const a = e.target.closest('a[href^="tel:"],a[href^="mailto:"]'); if (!a) return;
+    if (relais) { e.preventDefault(); parent.postMessage({ px: 'lien', url: a.href }, '*'); } else a.target = '_top'; });
+}
 
-  const mascot = document.querySelector('.px-mascot');
-  if (mascot) {
-    const button = mascot.querySelector('.mascot-launcher');
-    const dialog = mascot.querySelector('.mascot-dialog');
-    const close = () => {
-      dialog.hidden = true;
-      button.setAttribute('aria-expanded', 'false');
-      button.setAttribute('aria-label', 'Une question ? Ouvrir l’aide Phone Xpress');
-    };
-    button.addEventListener('click', () => {
-      const show = dialog.hidden;
-      dialog.hidden = !show;
-      button.setAttribute('aria-expanded', String(show));
-      button.setAttribute('aria-label', show ? 'Fermer l’aide Phone Xpress' : 'Une question ? Ouvrir l’aide Phone Xpress');
-    });
-    mascot.querySelector('.mascot-close')?.addEventListener('click', () => { close(); button.focus(); });
-    mascot.querySelector('.mascot-devis')?.addEventListener('click', close);
-    document.addEventListener('click', e => { if (!dialog.hidden && !mascot.contains(e.target)) close(); });
-    document.addEventListener('keydown', e => { if (e.key === 'Escape' && !dialog.hidden) { close(); button.focus(); } });
-  }
+/* ---------- menu ---------- */
+const tete = $('.tete'), nav = $('#nav'), burger = $('.burger'), accueil = $('#accueil');
+const menu = o => { nav.classList.toggle('ouvert', o); burger.setAttribute('aria-expanded', o); burger.setAttribute('aria-label', o ? 'Fermer le menu' : 'Ouvrir le menu'); document.body.style.overflow = o ? 'hidden' : ''; };
+burger?.addEventListener('click', () => menu(burger.getAttribute('aria-expanded') !== 'true'));
+nav?.addEventListener('click', e => { if (e.target.closest('a')) menu(false); });
+addEventListener('keydown', e => { if (e.key === 'Escape') { menu(false); dire(false); } });
+matchMedia('(min-width:1021px)').addEventListener('change', () => menu(false));
+if (accueil) { guetter(l => tete.classList.toggle('pleine', !l[l.length - 1].isIntersecting), '-97% 0px 0px 0px').observe(accueil); }
+const liens = $$('.nav a[href^="#"]');
+if (liens.length) { const S = ['accueil', 'boutique', 'reparations', 'avis', 'devis'].map(i => document.getElementById(i)).filter(Boolean);
+  const io = guetter(() => { const s = S.filter(e => e.getBoundingClientRect().top < innerHeight * .45).pop(); liens.forEach(a => a.classList.toggle('ici', !!s && a.hash === '#' + s.id)); }, '-44% 0px -55% 0px'); S.forEach(s => io.observe(s)); }
 
+/* ---------- la section reste posée pendant que la suivante glisse par-dessus ---------- */
+if (!calme && 'ResizeObserver' in window) { const ro = new ResizeObserver(l => l.forEach(e => e.target.style.setProperty('--h', e.target.offsetHeight + 'px'))); $$('.pose').forEach(e => ro.observe(e)); }
+
+/* ---------- les pictos de l'enseigne ---------- */
+const tabs = $$('.pictos [role=tab]');
+if (tabs.length) {
+  const voir = (t, f) => tabs.forEach(b => { const on = b === t; b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; document.getElementById(b.getAttribute('aria-controls')).hidden = !on; if (on && f) b.focus(); });
+  tabs.forEach((b, i) => { b.addEventListener('click', () => voir(b)); b.addEventListener('keydown', e => { const k = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (k) { e.preventDefault(); voir(tabs[(i + k + tabs.length) % tabs.length], true); } }); });
+  voir(tabs[0]);
+  /* la panne choisie part dans « Quelques précisions », sauf si le client a déjà écrit. Le formulaire lui-même n'est pas modifié. */
+  const desc = $('#quote-description'), app = $('#quote-device'), fo = $('#quote-form'), dit = () => fo.dispatchEvent(new CustomEvent('px:rempli')); let auto = '';
+  const ecrire = v => { const t = desc.value.trim(); if (!t || t === auto) desc.value = auto = v; };
+  $$('[data-detail]').forEach(a => a.addEventListener('click', () => { const o = [...app.options].find(o => o.value === a.dataset.device); if (o) app.value = o.value; ecrire(a.dataset.detail); dit(); }));
+  $('[data-domicile]')?.addEventListener('click', e => { ecrire(e.currentTarget.dataset.domicile); dit(); });
+}
+
+/* ---------- devis : le personnage suit la demande ---------- */
+const form = $('#quote-form'), px = $('#px-d'), bulle = $('#bulle');
+if (form && px) {
+  const N = '\u00a0';
+  const D = [['quote-name', `Un coup de main${N}? Commencez par votre nom.`], ['quote-phone', 'Un numéro, pour que Thomas vous rappelle.'], ['quote-device', `Quel type d’appareil${N}?`], ['quote-model', 'La marque et le modèle exact, c’est l’idéal.'], ['quote-fault', `Et qu’est-ce qui ne va pas${N}?`], ['quote-privacy', 'Plus qu’une case à cocher.']];
+  const suivre = () => { const m = D.find(([i]) => { const e = document.getElementById(i); return e.type === 'checkbox' ? !e.checked : !e.value.trim(); });
+    px.classList.toggle('oui', !m); bulle.textContent = m ? m[1] : `Tout y est. Envoyez, on s’en occupe${N}!`; };
+  for (const e of ['input', 'change', 'px:rempli']) form.addEventListener(e, suivre);
+  new MutationObserver(() => { if ($('#quote-result').hidden) return suivre(); px.classList.add('oui'); bulle.textContent = `Bien reçu${N}!`; }).observe($('#quote-result'), { attributes: true, attributeFilter: ['hidden'] });
+  suivre();
+}
+
+/* ---------- le personnage en bas de page ---------- */
+const aide = $('#aide'), dial = $('#dialogue'), tetepx = $('.tetepx');
+function dire(o) { if (!dial) return; dial.hidden = !o; tetepx.setAttribute('aria-expanded', o); }
+if (aide) {
+  tetepx.addEventListener('click', () => dire(dial.hidden)); $('.fermer', aide).addEventListener('click', () => { dire(false); tetepx.focus(); });
+  dial.addEventListener('click', e => { if (e.target.closest('a')) dire(false); });
+  document.addEventListener('click', e => { if (!aide.contains(e.target)) dire(false); });
+  let h = true, d = false; const tetePx = $('.tetepx img');
+  const maj = () => { if (!(h || d) && !tetePx.src) tetePx.src = tetePx.dataset.src; aide.classList.toggle('dort', h || d); if (h || d) dire(false); };
+  guetter(l => { h = l[l.length - 1].isIntersecting; maj(); }, '-25% 0px 0px 0px').observe(accueil);
+  guetter(l => { d = l[l.length - 1].isIntersecting; maj(); }, '0px 0px -25% 0px').observe($('#devis'));
+}
 })();
